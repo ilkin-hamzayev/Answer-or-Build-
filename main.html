@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <title>Answer or Build — Secure Programming</title>
+</head>
+<body>
+  <div id="ambient-grid"></div>
+
+  <div class="player-badge" id="player-badge" title="Click to change player">
+    <span class="pulse-dot"></span>
+    <span id="player-badge-name">OPERATOR: GUEST</span>
+  </div>
+
+  <div class="list">List</div>
+
+  <div class="title">Answer or Build</div>
+  <div class="subtitle">Answer a question or build a project</div>
+
+  <div class="card">
+    <div class="card-front">
+      <div class="card-text">Choose Card</div>
+    </div>
+    <div class="card-back">
+      <div class="card-match-tag" id="card-match-tag" hidden></div>
+      <div class="card-question-holder"></div>
+      <div class="card-duration" hidden></div>
+      <div class="card-answer-input">
+        <input id="answer-input" type="text" placeholder="Your answer">
+        <button class="card-show-answer" type="button">Show answer</button>
+      </div>
+      <div class="card-result" hidden></div>
+      <div class="card-recipient">
+        <div class="recipient-title">Whose turn is it?</div>
+        <input id="recipient-input" type="text" maxlength="50">
+      </div>
+      <button class="card-assign">Save/Assign</button>
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button class="answer">Answer</button>
+    <button class="build">Build</button>
+  </div>
+
+  <div class="picker">
+    <label for="number-select">Number</label>
+    <select id="number-select">
+      <option value="">Random (Auto-Match)</option>
+    </select>
+  </div>
+
+  <div class="modal" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>Saved list</span>
+        <button class="modal-close" type="button">✕</button>
+      </div>
+      <div class="modal-body"></div>
+      <div class="modal-actions">
+        <button class="download-all" type="button">Download all (.txt)</button>
+        <button class="clear-all" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
