@@ -1,8 +1,3 @@
-import { questions, projects } from "./data.js";
-
-const BUILD_DURATION = "3 weeks";
-const PENALTY_DURATION = "1 week";
-
 const card = document.querySelector(".card");
 const cardText = card.querySelector(".card-text");
 const matchTag = card.querySelector("#card-match-tag");
@@ -37,14 +32,7 @@ let locked = false;
 let revealed = false;
 
 const usedIds = { answer: [], build: [] };
-let list = JSON.parse(localStorage.getItem("list")) || [];
-
-function normalize(str) {
-    return String(str || "")
-        .toLocaleLowerCase("az")
-        .replace(/\s+/g, " ")
-        .trim();
-}
+let list = [];
 
 function initPlayer() {
     if (!activePlayer) {
@@ -65,54 +53,6 @@ playerBadge.addEventListener("click", () => {
     }
 });
 
-// Həm seçilmiş hovuzdakı elementdən, həm də eyni ID-li qarşı elementdən (məs: questions[6] <-> projects[6]) sahibləri toplayır
-function getOwnerCandidates(id) {
-    const qItem = questions[id] || {};
-    const pItem = projects[id] || {};
-    const sources = [qItem, pItem];
-    const candidates = [];
-
-    for (const src of sources) {
-        if (typeof src.name === "string" && src.name.trim()) candidates.push(src.name);
-        if (typeof src.student === "string" && src.student.trim()) candidates.push(src.student);
-        if (typeof src.recipient === "string" && src.recipient.trim()) candidates.push(src.recipient);
-        if (typeof src.group === "string" && src.group.trim()) candidates.push(src.group);
-        if (Array.isArray(src.names)) {
-            src.names.forEach((n) => {
-                if (typeof n === "string" && n.trim()) candidates.push(n);
-            });
-        }
-        if (Array.isArray(src.students)) {
-            src.students.forEach((n) => {
-                if (typeof n === "string" && n.trim()) candidates.push(n);
-            });
-        }
-    }
-
-    return candidates;
-}
-
-// Elementin (və onun eyni nömrəli cütünün) adının boş olub-olmadığını yoxlayır
-function hasDedicatedOwner(id) {
-    return getOwnerCandidates(id).length > 0;
-}
-
-// Daxil edilən adın bu ID-yə (questions[id] və ya projects[id]) uyğun olub-olmadığını yoxlayır
-function matchesPlayer(id, playerName) {
-    if (!playerName) return false;
-    const target = normalize(playerName);
-    const candidates = getOwnerCandidates(id);
-
-    return candidates.some((entry) => {
-        const normEntry = normalize(entry);
-        return normEntry === target || normEntry.includes(target) || target.includes(normEntry);
-    });
-}
-
-function saveList() {
-    localStorage.setItem("list", JSON.stringify(list));
-}
-
 function render() {
     card.classList.toggle("is-flipped", isFlipped);
     card.classList.toggle("mode-answer", selectedMode === "answer");
@@ -126,56 +66,27 @@ function render() {
         : "Choose Card";
 }
 
-function pickItem() {
-    const pool = selectedMode === "answer" ? questions : projects;
-    const textOf = (it) => (selectedMode === "answer" ? it?.q : it?.title);
-    const all = Object.keys(pool).filter((id) => textOf(pool[id]));
+async function pickItem() {
+    const currentName = recipientInput.value.trim() || activePlayer;
 
-    if (!all.length) {
-        alert(selectedMode === "answer" ? "No questions yet" : "No projects yet");
+    const res = await fetch("/api/draw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            mode: selectedMode,
+            playerName: currentName,
+            number: numberSelect.value || null,
+            usedIds: usedIds[selectedMode]
+        })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+        alert(data.error || "Error loading card");
         return false;
     }
 
-    const currentName = recipientInput.value.trim() || activePlayer;
-    let id;
-    let matchStatus = "general"; // "matched" | "general" | "manual"
-
-    if (numberSelect.value) {
-        if (!all.includes(numberSelect.value)) {
-            alert(`No ${selectedMode === "answer" ? "question" : "project"} with number ${numberSelect.value} yet`);
-            return false;
-        }
-        id = numberSelect.value;
-        matchStatus = matchesPlayer(id, currentName) ? "matched" : "manual";
-    } else {
-        // 1. Əvvəlcə ada uyğun olan nömrələri axtar (həm questions[id], həm projects[id] üzərindən sinxron)
-        const matchedIds = all.filter((i) => matchesPlayer(i, currentName));
-
-        if (matchedIds.length > 0) {
-            matchStatus = "matched";
-            let availableMatched = matchedIds.filter((i) => !usedIds[selectedMode].includes(i));
-            if (!availableMatched.length) {
-                usedIds[selectedMode] = usedIds[selectedMode].filter((i) => !matchedIds.includes(i));
-                availableMatched = matchedIds;
-            }
-            id = availableMatched[Math.floor(Math.random() * availableMatched.length)];
-        } else {
-            // 2. Ad uyğun gəlmədisə, adı BOŞ olan (unassigned) sual/layihələrdən random seç
-            const unassignedIds = all.filter((i) => !hasDedicatedOwner(i));
-            const fallbackPool = unassignedIds.length > 0 ? unassignedIds : all;
-
-            matchStatus = unassignedIds.length > 0 ? "general" : "fallback";
-
-            let ids = fallbackPool.filter((i) => !usedIds[selectedMode].includes(i));
-            if (!ids.length) {
-                usedIds[selectedMode] = [];
-                ids = fallbackPool;
-            }
-            id = ids[Math.floor(Math.random() * ids.length)];
-        }
-    }
-
-    usedIds[selectedMode].push(id);
+    usedIds[selectedMode].push(data.id);
 
     answerField.value = "";
     recipientInput.value = currentName;
@@ -185,33 +96,30 @@ function pickItem() {
     locked = false;
     revealed = false;
 
-    const item = pool[id];
-
-    if (matchStatus === "matched") {
+    if (data.matchStatus === "matched") {
         matchTag.hidden = false;
-        matchTag.textContent = `#${id} // MATCHED: ${currentName}`;
+        matchTag.textContent = `#${data.id} // MATCHED: ${currentName}`;
         matchTag.style.color = "#10b981";
         matchTag.style.borderColor = "rgba(16, 185, 129, 0.35)";
         matchTag.style.background = "rgba(16, 185, 129, 0.1)";
     } else {
         matchTag.hidden = false;
-        matchTag.textContent = `#${id} // OPEN POOL (RANDOM)`;
+        matchTag.textContent = `#${data.id} // OPEN POOL (RANDOM)`;
         matchTag.style.color = "#00f0ff";
         matchTag.style.borderColor = "rgba(0, 240, 255, 0.3)";
         matchTag.style.background = "rgba(0, 240, 255, 0.08)";
     }
 
-    if (selectedMode === "answer") {
-        currentItem = { id, mode: "answer", text: item.q, correctAnswer: item.a };
-        questionHolder.textContent = item.q;
+    currentItem = { id: data.id, mode: data.mode, text: data.text };
+    questionHolder.textContent = data.text;
+
+    if (data.mode === "answer") {
         answerBox.hidden = false;
         durationHolder.hidden = true;
     } else {
-        currentItem = { id, mode: "build", text: item.title };
-        questionHolder.textContent = item.title;
         answerBox.hidden = true;
         durationHolder.hidden = false;
-        durationHolder.textContent = `Duration: ${BUILD_DURATION}`;
+        durationHolder.textContent = `Duration: ${data.duration}`;
     }
 
     return true;
@@ -223,14 +131,17 @@ function selectMode(mode) {
     render();
 }
 
-function flipCard() {
+async function flipCard() {
     if (!selectedMode) {
         alert("Choose an option");
         return;
     }
     if (locked) return;
 
-    if (!isFlipped && !pickItem()) return;
+    if (!isFlipped) {
+        const ok = await pickItem();
+        if (!ok) return;
+    }
 
     isFlipped = !isFlipped;
     render();
@@ -242,7 +153,7 @@ function showResult(text, type) {
     resultHolder.hidden = false;
 }
 
-function assign() {
+async function assign() {
     if (!currentItem || locked) return;
 
     const recipient = recipientInput.value.trim();
@@ -251,44 +162,47 @@ function assign() {
         return;
     }
 
-    const entry = {
-        id: currentItem.id,
-        mode: currentItem.mode,
-        text: currentItem.text,
-        recipient
-    };
+    const given = answerField.value.trim();
+    if (currentItem.mode === "answer" && !given && !revealed) {
+        alert("Write the answer");
+        return;
+    }
 
-    if (currentItem.mode === "answer") {
-        const given = answerField.value.trim();
-        if (!given && !revealed) {
-            alert("Write the answer");
-            return;
-        }
+    locked = true;
+    assignButton.disabled = true;
 
-        const correct = !revealed && normalize(given) === normalize(currentItem.correctAnswer);
-        entry.answer = given || "(revealed)";
-        entry.correct = correct;
+    const res = await fetch("/api/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            id: currentItem.id,
+            mode: currentItem.mode,
+            recipient,
+            answer: given,
+            revealed
+        })
+    });
 
-        if (correct) {
+    const entry = await res.json();
+    if (!res.ok) {
+        alert(entry.error || "Error saving entry");
+        locked = false;
+        assignButton.disabled = false;
+        return;
+    }
+
+    if (entry.mode === "answer") {
+        if (entry.correct) {
             showResult("Correct!", "correct");
         } else {
-            entry.correctAnswer = currentItem.correctAnswer;
-            entry.duration = PENALTY_DURATION;
             showResult(
-                `${revealed ? "Answer was shown" : "Wrong"}! Correct answer: ${currentItem.correctAnswer}. Penalty: ${PENALTY_DURATION}`,
+                `${revealed ? "Answer was shown" : "Wrong"}! Correct answer: ${entry.correctAnswer}. Penalty: ${entry.duration}`,
                 "wrong"
             );
         }
     } else {
-        entry.duration = BUILD_DURATION;
-        showResult(`Assigned to ${recipient}. Duration: ${BUILD_DURATION}`, "info");
+        showResult(`Assigned to ${recipient}. Duration: ${entry.duration}`, "info");
     }
-
-    list.push(entry);
-    saveList();
-
-    locked = true;
-    assignButton.disabled = true;
 
     setTimeout(() => {
         locked = false;
@@ -355,7 +269,9 @@ function renderList() {
     });
 }
 
-function openList() {
+async function openList() {
+    const res = await fetch("/api/list");
+    list = await res.json();
     renderList();
     modal.hidden = false;
 }
@@ -370,10 +286,18 @@ card.addEventListener("click", (e) => {
 
 assignButton.addEventListener("click", assign);
 
-showAnswerButton.addEventListener("click", () => {
+showAnswerButton.addEventListener("click", async () => {
     if (!currentItem || currentItem.mode !== "answer" || locked) return;
-    revealed = true;
-    showResult(`Answer: ${currentItem.correctAnswer}`, "info");
+    const res = await fetch("/api/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: currentItem.id })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        revealed = true;
+        showResult(`Answer: ${data.correctAnswer}`, "info");
+    }
 });
 
 listButton.addEventListener("click", openList);
@@ -387,16 +311,17 @@ downloadAllButton.addEventListener("click", () => {
     downloadFile("list.txt", list.map(formatEntry).join("\n\n"));
 });
 
-clearAllButton.addEventListener("click", () => {
+clearAllButton.addEventListener("click", async () => {
     if (!list.length || !confirm("Clear the whole list?")) return;
+    await fetch("/api/list", { method: "DELETE" });
     list = [];
-    saveList();
     renderList();
 });
 
-function fillNumbers() {
-    const ids = new Set([...Object.keys(questions), ...Object.keys(projects)]);
-    [...ids].sort((a, b) => a - b).forEach((id) => {
+async function fillNumbers() {
+    const res = await fetch("/api/numbers");
+    const ids = await res.json();
+    ids.forEach((id) => {
         const option = document.createElement("option");
         option.value = id;
         option.textContent = id;
