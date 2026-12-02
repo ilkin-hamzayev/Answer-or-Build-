@@ -115,7 +115,7 @@ export const questions = {
     a: "Standard SharedPreferences and UserDefaults store data as unencrypted XML or plist files inside the application's sandbox directory. On a rooted or jailbroken device—or via unauthorized device backups and debugging tools—an attacker can directly read these files and extract session tokens, API keys, or user credentials. Mobile applications must instead store sensitive data using hardware-backed cryptographic storage—such as EncryptedSharedPreferences backed by the Android Keystore or the iOS Keychain—requiring biometric or device-passcode authentication for key access. Combining secure storage with TLS Certificate Pinning ensures the app only communicates with its legitimate backend server, blocking Man-in-the-Middle (MitM) interception on untrusted networks."
   },
   24: {
-    name: "İlkin",
+    name: "",
     q: "How do HTTPS and TLS 1.3 protect network communication against Eavesdropping and Man-in-the-Middle (MitM) attacks, and how does End-to-End Encryption (E2EE) extend privacy even when the server is untrusted?",
     a: "TLS 1.3 protects data in transit by authenticating the server via X.509 digital certificates and establishing ephemeral session keys using Diffie-Hellman key exchange (ECDHE), providing forward secrecy and symmetric AEAD encryption (such as AES-256-GCM) so network eavesdroppers cannot read or tamper with packets. However, standard TLS terminates at the server, meaning the server itself can still read the plaintext messages. End-to-End Encryption (E2EE) solves this by encrypting messages directly on the sender's device using the recipient's public key before transmission, ensuring the server acts purely as a zero-knowledge relay that cannot decrypt stored or routed messages."
   },
@@ -130,18 +130,22 @@ export const questions = {
     a: "Logging and Monitoring Failures occur when critical security events—such as repeated failed logins, privilege escalations, or access control denials—are not recorded, lack sufficient context, or fail to trigger timely alerts. To mitigate this, applications must emit structured, centralized security logs enriched with timestamps, user identifiers, source IPs, and correlation IDs, connected to real-time alerting rules for anomalous behavior. To prevent attackers from covering their tracks via Log Tampering, logs should be shipped immediately to an append-only remote SIEM and protected with cryptographic hash chains (HMAC-SHA256), where each log entry signs the previous entry's hash so any modification or deletion breaks the chain and is immediately detected."
   },
   27: {
+    name: "",
     q: "How does Time-based One-Time Password (TOTP) Multi-Factor Authentication (MFA) mitigate OWASP A07 (Identification and Authentication Failures), and what security controls must surround MFA enrollment and recovery?",
     a: "Password-only authentication is vulnerable to credential stuffing, phishing, and database leaks. Time-based One-Time Password (TOTP) MFA adds a second possession factor by combining a shared cryptographic secret key with the current Unix timestamp via HMAC-SHA1/SHA256 to generate short-lived 6-digit codes every 30 seconds, ensuring stolen passwords alone cannot compromise an account. To keep MFA secure, the shared secret must be encrypted at rest, verification endpoints must enforce strict rate limiting to prevent brute-forcing the 6-digit code window, and single-use cryptographic backup recovery codes must be hashed before storage in case the user loses their authenticator device."
   },
   28: {
+    name: "",
     q: "How does storing user passwords with salted Argon2id or bcrypt hashes defend against Rainbow Table and GPU brute-force attacks compared to fast cryptographic hashes like SHA-256?",
     a: "Fast general-purpose hash functions like MD5 or SHA-256 are designed for speed, allowing modern GPUs to compute billions of hashes per second and crack leaked password databases rapidly, especially when unsalted hashes match precomputed Rainbow Tables. Adding a unique cryptographically random salt to every password before hashing ensures identical passwords produce completely different digests, rendering Rainbow Tables useless. Purpose-built password hashing algorithms like Argon2id and bcrypt further defeat brute-force attacks by introducing configurable computational work factors and memory-hardness requirements, intentionally slowing down each hash calculation so attackers cannot scale cracking attempts efficiently on parallel hardware."
   },
   29: {
+    name: "",
     q: "How do Secure, HttpOnly, and SameSite cookie attributes work together to protect web session identifiers against Session Hijacking and Cross-Site Scripting (XSS) theft?",
     a: "Session cookies are the primary target of Session Hijacking attacks; if an attacker steals an active session identifier, they can impersonate the victim without needing their password. Setting the Secure attribute ensures the browser only transmits the cookie over encrypted HTTPS connections, preventing network sniffing over plain HTTP. Adding the HttpOnly flag blocks client-side JavaScript (document.cookie) from reading the cookie, protecting the session ID from exfiltration during XSS attacks, while SameSite=Strict restricts the cookie from being sent on cross-site requests, neutralizing CSRF vectors and tightening session boundaries."
   },
   30: {
+    name: "",
     q: "What is the 'Shift-Left' security approach in the Secure Software Development Lifecycle (SSDLC), and how do Static Application Security Testing (SAST) tools enforce secure coding standards before deployment?",
     a: "The Shift-Left approach integrates security testing, threat modeling, and code review into the earliest stages of software development—while code is being written and committed—rather than waiting until post-deployment penetration testing. Catching vulnerabilities early dramatically reduces remediation costs and prevents insecure code from reaching production. Static Application Security Testing (SAST) tools support Shift-Left by automatically scanning source code, abstract syntax trees, and data-flow paths inside the developer's IDE or pull request pipeline to detect flaws like SQL injection, hardcoded secrets, and unsafe memory operations before the build is allowed to merge."
   }
